@@ -1,6 +1,6 @@
 # Riding Every Horizon
 
-### Does a trend-following programme rebuilt only from its SEC disclosure really pay in crises, out of sample, after costs?
+### A historical research study of multi-horizon trend following
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Data](https://img.shields.io/badge/data-100%25%20free-2ea44f)
@@ -9,12 +9,79 @@
 ![Markets](https://img.shields.io/badge/markets-37%20futures%2C%206%20sectors-0969da)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-> **TL;DR.** A long-running systematic manager tells investors, in its fund's annual report, that it trades
-> "predominantly trend-following" models at short, medium and long horizons across six sectors. We rebuilt that
-> design on 37 futures markets (v1 wording; see the note below) with free data, froze three hypotheses, and opened a locked 2018-24 test only
-> afterwards. **It paid in every crisis: +23% in the 2020 crash (S&P 500 -33%) and +13% in 2022 (S&P -17%), with
-> crisis convexity t = 3.6.** Its average return was not significant (Sharpe 0.22), and the slow 12-month signal
-> alone (0.53) beat the three-horizon blend. It tracks the manager's own mutual fund at a 0.52 monthly correlation.
+> **TL;DR.** This study approximates a disclosed multi-horizon trend design using free data. The original v1
+> hypotheses and results are preserved below, but the 2018–24 test has since been seen and is not a new
+> out-of-sample test. The 2026 rigor audit found future-dependent historical cleaning, unverified TimesFM
+> checkpoint provenance, and post-buffer leverage above the intended cap. These limit causal and execution claims.
+
+## Rigor audit (2026-12-01)
+
+The frozen registrations and result files are unchanged. This is an audit of the existing research, not a
+new preregistered experiment. The original v1 test was locked before its first reported read; it is now
+**seen**. For TimesFM, history before 2025-10-01 is **contaminated** by possible pretraining overlap, and
+history from 2018 through the pre-forward period is also **seen**. The cutoff is a conservative label, not
+proof that later observations were excluded from training. H2 remains not supported; H1 remains pending under
+the original forward protocol. No new out-of-sample result is claimed.
+
+**Data and provenance.** The v3 snapshot comprises 39 series, not the 37 markets stated in the original
+preregistration. All seven snapshot files match the SHA-256 values in
+[`results/v3/DATA_VINTAGE.md`](results/v3/DATA_VINTAGE.md). The recorded v3 registration hash begins
+`6451a846e036`; the frozen TimesFM signal cache hashes to
+`80eb8190aa036a35d9dd8dfb6a224f0f88282d6137e0094b806509619a523274` in this checkout. A cache hash identifies
+the artifact; it does not identify its training data or model weights. The original run used
+`google/timesfm-2.5-200m-pytorch` and `timesfm==3.0.2` but did not record a checkpoint revision or weights
+hash ([experiment log](research/experiment_log_v3.md)). The current loader requests the model by mutable name.
+Consequently a fresh download cannot be certified as the original checkpoint or independent of the data.
+Future runs need an immutable revision, weight hashes, training-data disclosure and input-vintage hashes;
+these cannot be reconstructed from the cached predictions. The current inference context uses only data through
+the signal date, but that test alone cannot establish pretraining independence.
+
+**Data leakage.** `clean_returns` flags a pair of extreme reversals using the *next* observation and then
+sets both returns to zero. The frozen cleaning log contains two such rows. This can change a return and hence
+a signal before the confirming observation is available; the new mutation test demonstrates it. The existing
+look-ahead tests start from already-cleaned returns and do not cover this upstream step. Vendor revisions,
+non-point-in-time data, cross-market closing times and holiday fills add further uncertainty. A fresh causal,
+timestamped cleaning pipeline and an untouched prospective sample are needed before causal claims.
+
+**Timing and accounting.** Signals, volatility and covariance at close t include return t. The historical
+backtest shifts weights and modeled turnover/roll charges by one row, so weight t earns the t-to-t+1
+close-to-close return. That assumes execution at close t despite requiring its final close; it is an optimistic
+daily-bar convention, not proof of an executable next-close fill. The forward tracker uses lag 2, approximating
+entry at the next close and return thereafter; it still has no timestamped fills or bid/ask quotes. The new
+hand-calculated test reconciles a daily return, turnover and roll charge; it does not validate market execution.
+
+**Exposure and costs.** The 6× gross cap is applied to the target *before* the no-trade buffer. On the frozen
+snapshot, buffered v1 weights reach 6.523× and exceed 6× on 28 of 7,194 panel dates; TimesFM reaches 7.145×
+and exceeds it on 402 dates. These are historical weight diagnostics, not a hard-cap guarantee; counts include
+warm-up dates and are not trade counts. Equal sector risk is an allocation rule, not guaranteed realized risk
+parity. Original PnL uses estimated per-contract transaction and roll charges, without market impact; separate
+capacity estimates rely on proxies and assumptions, not observed fills. Yahoo continuous series, inferred roll
+gaps, synthetic FRED bonds/FX and cash-index proxies are not a held-contract futures ledger. See
+[`research/limitations.md`](research/limitations.md) and [`research/results_v3.md`](research/results_v3.md).
+
+**Reproduce without overwriting results.** From this directory with the existing environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_rigor_p7.py -q
+.\.venv\Scripts\python.exe scripts/v3/rigor_audit.py
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m trend.cli quick
+```
+
+On a fresh setup, install the local `qcore` and `qengine` packages and project dependencies using
+`pip install -c constraints.txt -e qcore -e qengine -e ".[dev]"`; the quick run also needs PyTorch, while
+TimesFM generation needs the optional v3 dependencies and its weights. `quick` copies the snapshot to a
+temporary directory and compares regenerated tables to committed Git `HEAD`; it uses cached forecasts and
+does not prove the model can be reconstructed. `full` downloads revised data, retrains and **overwrites**
+reference results and caches; use an isolated checkout if attempting it. The audit script is read-only.
+
+**Sources and scope.** [Moskowitz, Ooi and Pedersen (2012)](https://www.aqr.com/Insights/Research/Journal-Article/Time-Series-Momentum)
+describe own-market 12-month excess-return momentum across futures; the existing long sign signal is a useful
+control but this project is not a matched replication. [Das et al. (2024)](https://arxiv.org/abs/2310.10688)
+describe TimesFM pretraining and zero-shot forecasting; their paper does not certify the later checkpoint's
+data cutoff. [CME's roll overview](https://www.cmegroup.com/education/courses/introduction-to-futures/understanding-futures-expiration-contract-roll)
+explains actual contract rolls, which a continuous price series does not reconstruct. These references motivate
+the checks and limitations; they do not validate the strategy or its profitability.
 
 ![Growth of $1](results/figures/growth.png)
 
@@ -66,9 +133,9 @@ flowchart LR
 | Data cleaning | 35 values changed, all logged: non-positive prices, one-day bad prints, unconfirmed commodity roll gaps. Real shocks (SNB 2015, Brexit, Feb 2018, oil Mar 2020) are kept | A first, cruder filter deleted real crashes and was rejected |
 | Signal | tanh of the trailing-return t-statistic, not its sign | Sign signals flip on noise near zero; this cut turnover by about 4x |
 | Costs | Half a tick + $2 per contract at 2024 prices, x1.5 slippage, plus two trades per roll | Cost drag 1.4%/yr for the blend |
-| Timing | Signal on the close of day t, position held over t+1 | Checked by a look-ahead unit test |
+| Timing | Signal at close t, close-to-close return t to t+1 | Assumes execution at the signal close; see rigor audit above |
 
-## 4. Results (locked test 2018-24, 84 months, net of costs)
+## 4. Original results (2018–24, now seen; estimated costs)
 
 | | Pre-registered claim | Result | Verdict |
 |---|---|---|---|
@@ -96,7 +163,7 @@ flowchart LR
 
 ## 5. What we learned
 
-1. **Crisis alpha is real and robust out of sample.** All four equity crises in the sample had positive trend returns.
+1. **The historical crisis windows were positive under the model.** The later audit limits execution and point-in-time claims; the history is now seen.
 2. **The average premium is modest and noisy.** Seven years is not enough to prove a 0.2-0.5 Sharpe.
 3. **Horizon diversification did not help.** The 12-month signal carried the premium in every period; fast signals
    paid 2.5%/yr in costs and earned it back only in crashes.
@@ -185,8 +252,8 @@ flowchart LR
 | E1 conformal filter, E2 PySR signal (exploratory) | no value |
 | Forward test | 0 days tracked until data exists on or after 2026-11-01; first read 2027-11 |
 
-What survives: a low PBO, stable CPCV selection paths, a realistic cost and capacity picture (capacity is small and
-Yahoo volume bounds it), and the roll-gap sensitivity. Every Sharpe, CI, rebalance count and cost assumption is in
+The audit reports PBO, CPCV selection paths, assumed costs, proxy-based capacity and roll-gap sensitivity. These do not
+establish executable capacity. Every Sharpe, CI, rebalance count and cost assumption is in
 `research/results_v2.md`. Every 2018-2026 number there is labelled `seen period (v1 reported it)`.
 
 ### Lessons
