@@ -43,8 +43,9 @@ vendor revisions, non-point-in-time inputs and cross-market timing remain unreso
 The frozen performance numbers describe the legacy implementation. The historical claim of a **hard 6×
 post-buffer cap is invalid** for those runs, and their causal interpretation remains limited by the issues
 above. The v1 sensitivity does not repair or rerun TimesFM, the browser, other model variants, or the forward
-record. TimesFM checkpoint revision, weight hashes and pretraining independence remain unverified; a present-day
-download cannot establish the original checkpoint. Any corrected performance requires a separately labeled
+record. Historical TimesFM checkpoint identity and pretraining independence remain unverified. A local
+candidate checkpoint is now hashed; its presence cannot establish the original run
+([evidence manifest](research/checkpoint_evidence.json)). Any corrected performance requires a separately labeled
 rerun, and any prospective claim requires a genuinely untouched sample.
 
 The frozen registrations and result files are unchanged. This is an audit of the existing research, not a
@@ -61,9 +62,14 @@ preregistration. All seven snapshot files match the SHA-256 values in
 `80eb8190aa036a35d9dd8dfb6a224f0f88282d6137e0094b806509619a523274` in this checkout. A cache hash identifies
 the artifact; it does not identify its training data or model weights. The original run used
 `google/timesfm-2.5-200m-pytorch` and `timesfm==3.0.2` but did not record a checkpoint revision or weights
-hash ([experiment log](research/experiment_log_v3.md)). The current loader requests the model by mutable name.
-Consequently a fresh download cannot be certified as the original checkpoint or independent of the data.
-Future runs need an immutable revision, weight hashes, training-data disclosure and input-vintage hashes;
+hash ([experiment log](research/experiment_log_v3.md)). Targeted recovery found local snapshot
+`1d952420fba87f3c6dee4f240de0f1a0fbc790e3`, with filesystem times on 2026-11-21, matching the current API
+revision. The [manifest](research/checkpoint_evidence.json) records checkpoint and forecast SHA256 values,
+UTC filesystem times and current API observations. This is a **candidate, not a proven historical checkpoint**:
+no contemporaneous record binds those weights to the forecasts. See [scope and reproduction](research/checkpoint_provenance.md).
+Prospective `TimesFMForecaster` loads now pass that full SHA as `revision=`; explicit overrides must also be
+full immutable commit SHAs. Frozen forecasts are unchanged, and extending a cache does not authenticate its old rows.
+Training-data disclosure and input-vintage hashes are still needed;
 these cannot be reconstructed from the cached predictions. The current inference context uses only data through
 the signal date, but that test alone cannot establish pretraining independence.
 

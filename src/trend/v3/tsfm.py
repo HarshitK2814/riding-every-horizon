@@ -4,6 +4,7 @@ mu_h = forecast index at t+h minus index at t; width_h = q90 - q10 at t+h. Signa
 sigma_hat = width / 2.5631 (q90 - q10 of a normal). Known at the close of t."""
 from __future__ import annotations
 
+import re
 from typing import Protocol
 
 import numpy as np
@@ -18,24 +19,29 @@ class Forecaster(Protocol):
 
 class TimesFMForecaster:
     MODEL_ID = "google/timesfm-2.5-200m-pytorch"
+    # Prospective reproducibility pin; not proof of the historical run's weights.
+    MODEL_REVISION = "1d952420fba87f3c6dee4f240de0f1a0fbc790e3"
 
     def __init__(self, max_context: int = 1024, max_horizon: int = 256, per_core_batch_size: int = 256,
-                 device: str | None = None):
-        """device None = auto (GPU if available); "cpu" forces CPU (set on the model before compile)."""
+                 device: str | None = None, *, revision: str = MODEL_REVISION):
+        """Load an immutable HF commit. device None = auto; 'cpu' forces CPU before compile."""
+        if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:
+            raise ValueError("revision must be a full immutable 40-character lowercase HF commit SHA")
+        if device not in (None, "cpu"):
+            raise ValueError(f"device must be None or 'cpu', got {device!r}")
         import timesfm
         import torch
         torch.set_float32_matmul_precision("high")
         self.max_horizon = max_horizon
         self.per_core_batch_size = per_core_batch_size
-        self.m = timesfm.TimesFM_2p5_200M_torch.from_pretrained(self.MODEL_ID)
+        self.revision = revision
+        self.m = timesfm.TimesFM_2p5_200M_torch.from_pretrained(self.MODEL_ID, revision=revision)
         if device == "cpu":
             # The inner model chose its device at construction. Make device and device_count consistent BEFORE
             # compile, which computes global_batch_size = per_core_batch_size * model.device_count.
             self.m.model.to(torch.device("cpu"))
             self.m.model.device = torch.device("cpu")
             self.m.model.device_count = 1
-        elif device is not None:
-            raise ValueError(f"device must be None or 'cpu', got {device!r}")
         self.m.compile(timesfm.ForecastConfig(
             max_context=max_context, max_horizon=max_horizon, per_core_batch_size=per_core_batch_size,
             normalize_inputs=True,

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "observed_utc": "2026-12-01T11:52:34.484255+00:00",
+  "historical_checkpoint_status": "candidate_not_proven",
+  "forecast_to_checkpoint_linkage": "not_established",
+  "training_data_independence": "not_established",
+  "scope": "Present local bytes, filesystem times and present API metadata only; no inference rerun.",
+  "limitations": [
+    "Filesystem times can reflect copies, restores or edits; they are not authenticated run records.",
+    "Earlier cache times and matching current API revision support a candidate, not historical use.",
+    "Forecast SHA256 identifies predictions, not the checkpoint that produced them.",
+    "No contemporaneous run record binds checkpoint hashes/revision to these forecast bytes.",
+    "A revision pin for future loads does not establish historical weights or training-data exclusion."
+  ],
+  "model_id": "google/timesfm-2.5-200m-pytorch",
+  "candidate_revision": "1d952420fba87f3c6dee4f240de0f1a0fbc790e3",
+  "local_snapshot_relative_to_hf_hub_cache": "models--google--timesfm-2.5-200m-pytorch/snapshots/1d952420fba87f3c6dee4f240de0f1a0fbc790e3",
+  "local_snapshot_directory": {
+    "bytes": null,
+    "created_utc": "2026-11-21T11:02:00.132171+00:00",
+    "modified_utc": "2026-11-21T11:06:07.592066+00:00"
+  },
+  "local_main_ref": {
+    "value": "1d952420fba87f3c6dee4f240de0f1a0fbc790e3",
+    "bytes": 40,
+    "created_utc": "2026-11-21T11:02:00.133171+00:00",
+    "modified_utc": "2026-11-21T11:02:00.133171+00:00",
+    "sha256": "c9946ea35a26b55c18b7e07e190993bd3b0e7216678493b2e1bafa1539fc9bb2"
+  },
+  "checkpoint_files": {
+    "config.json": {
+      "bytes": 475,
+      "created_utc": "2026-11-21T11:02:00.135171+00:00",
+      "modified_utc": "2026-11-21T11:02:00.155456+00:00",
+      "sha256": "cd3315b760d5cc7e278d7afdf41b897031ced888fc6c115bd9b3ac0ea2c47408"
+    },
+    "model.safetensors": {
+      "bytes": 925181104,
+      "created_utc": "2026-11-21T11:02:00.734035+00:00",
+      "modified_utc": "2026-11-21T11:06:07.584562+00:00",
+      "sha256": "2f776efe6245e42b24bc4153ffdf61810140210e4bd3b01fb21f7aa779ab6ce8",
+      "hf_lfs_sha256": "2f776efe6245e42b24bc4153ffdf61810140210e4bd3b01fb21f7aa779ab6ce8",
+      "matches_hf_lfs_sha256": true
+    }
+  },
+  "forecast_cache": {
+    "path": "results/v3/cache/tsfm_signal.parquet",
+    "bytes": 4199588,
+    "created_utc": "2026-11-22T04:55:33.155618+00:00",
+    "modified_utc": "2026-11-22T04:55:33.157210+00:00",
+    "sha256": "80eb8190aa036a35d9dd8dfb6a224f0f88282d6137e0094b806509619a523274",
+    "git_head_blob_sha256": "80eb8190aa036a35d9dd8dfb6a224f0f88282d6137e0094b806509619a523274",
+    "last_change_commit_and_committer_time": "6b24b221701a61ccf24fc9415baf5dd679f5ea87 2026-11-21T17:44:22+05:30"
+  },
+  "api": {
+    "revision_endpoint": "https://huggingface.co/api/models/google/timesfm-2.5-200m-pytorch/revision/1d952420fba87f3c6dee4f240de0f1a0fbc790e3?blobs=true",
+    "checked_utc": "2026-12-01T11:52:32.620730+00:00",
+    "revision_response_sha256": "2f67de22cd840b2a98d250d0eea0e0b9e42a42ff7cfe9944eeaea7b069242e96",
+    "revision": "1d952420fba87f3c6dee4f240de0f1a0fbc790e3",
+    "last_modified": "2025-10-02T17:21:38.000Z",
+    "current_endpoint": "https://huggingface.co/api/models/google/timesfm-2.5-200m-pytorch",
+    "current_checked_utc": "2026-12-01T11:52:34.492421+00:00",
+    "current_response_sha256": "f7d81446cdd3171acbfc810cad764ab4aba72523c183a39cc1b8e082aa9c65da",
+    "current_revision": "1d952420fba87f3c6dee4f240de0f1a0fbc790e3",
+    "current_matches_candidate": true
+  },
+  "installed_versions": {
+    "timesfm": "3.0.2",
+    "huggingface_hub": "0.30.2",
+    "torch": "2.8.0+cu128"
+  }
+}
