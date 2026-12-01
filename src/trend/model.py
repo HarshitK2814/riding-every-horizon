@@ -24,6 +24,7 @@ class TrendConfig:
     max_leverage: float = 6.0
     lag: int = 1
     buffer: float = 0.10              # trade an instrument only if it is >10% of a unit position off target
+    enforce_buffered_cap: bool = False  # opt in; frozen runs used the pre-buffer cap only
     use: tuple | None = None          # subset of horizon names; None = all (the blend)
     sectors: tuple | None = None      # subset of sectors; None = all six
     sector_weights: dict | None = None  # risk budget per sector; None = equal (1/6 each)
@@ -32,7 +33,7 @@ class TrendConfig:
     @classmethod
     def from_yaml(cls, d: dict, **kw) -> "TrendConfig":
         keep = {k: d[k] for k in ("horizons", "vol_com", "instrument_vol", "target_vol",
-                                  "cov_halflife", "max_leverage", "lag", "buffer") if k in d}
+                                  "cov_halflife", "max_leverage", "lag", "buffer", "enforce_buffered_cap") if k in d}
         return cls(**keep, **kw)
 
 
@@ -117,17 +118,24 @@ def ewma_cov_scale(R: pd.DataFrame, W: pd.DataFrame, cfg: TrendConfig) -> pd.Ser
     return pd.Series(k, index=W.index)
 
 
-def apply_buffer(W: pd.DataFrame, unit: pd.DataFrame, width: float) -> pd.DataFrame:
+def apply_buffer(W: pd.DataFrame, unit: pd.DataFrame, width: float, max_leverage: float | None = None) -> pd.DataFrame:
     """No-trade band: keep yesterday's position unless the target moved more than `width` x the
-    instrument's full-signal position size. Uses only information at t."""
-    if width <= 0:
+    instrument's full-signal position size. Uses only information at t. If a cap is supplied,
+    scale the buffered holdings proportionally and carry those actual holdings into the next day."""
+    if max_leverage is not None and (not np.isfinite(max_leverage) or max_leverage < 0):
+        raise ValueError("max_leverage must be finite and non-negative")
+    if width <= 0 and max_leverage is None:
         return W
-    T, U = W.to_numpy(), np.nan_to_num(unit.reindex_like(W).to_numpy())
+    T = W.to_numpy(dtype=float) if max_leverage is not None else W.to_numpy()
+    U = np.nan_to_num(unit.reindex_like(W).to_numpy())
     out = np.zeros_like(T)
     prev = np.zeros(T.shape[1])
     for t in range(len(T)):
-        move = np.abs(T[t] - prev) > width * np.abs(U[t])
+        move = np.abs(T[t] - prev) > max(width, 0) * np.abs(U[t])
         prev = np.where(move | (U[t] == 0), T[t], prev)
+        gross = np.abs(prev).sum()
+        if max_leverage is not None and gross > max_leverage:
+            prev = prev * (max_leverage / gross)
         out[t] = prev
     return pd.DataFrame(out, index=W.index, columns=W.columns)
 
@@ -144,7 +152,8 @@ def backtest(R: pd.DataFrame, inst: pd.DataFrame, cfg: TrendConfig, sig: pd.Data
     R = prepare(R)
     W0, unit = raw_positions(R, inst["sector"], cfg, sig=sig)
     k = ewma_cov_scale(R, W0, cfg)
-    W = apply_buffer(W0.mul(k, axis=0).fillna(0.0), unit.mul(k, axis=0).fillna(0.0), cfg.buffer)
+    W = apply_buffer(W0.mul(k, axis=0).fillna(0.0), unit.mul(k, axis=0).fillna(0.0), cfg.buffer,
+                     cfg.max_leverage if cfg.enforce_buffered_cap else None)
     Rx = R.reindex(columns=W.columns).fillna(0.0)
     held = W.shift(cfg.lag).fillna(0.0)               # decided at close t, earns day t+1
     gross = (held * Rx).sum(axis=1)

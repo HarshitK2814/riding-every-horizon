@@ -64,15 +64,17 @@ COMMODITY_SECTORS = {"metals", "energy", "ags"}
 SYNTHETIC = {"rates", "fx"}       # built from FRED in macro.py, not from Yahoo futures
 
 
-def clean_returns(outlier_z: float = 8.0, peer_z: float = 3.0) -> tuple[pd.DataFrame, pd.DataFrame]:
+def clean_returns(outlier_z: float = 8.0, peer_z: float = 3.0, *, causal: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Daily futures returns with data errors and roll gaps removed; genuine shocks are kept.
 
     z_t = r_t / (EWMA vol known at t-1). A return is zeroed, and logged with its reason, when:
       1. the previous price is not positive (crude oil, April 2020);
       2. it is a bad print: |z_t| > outlier_z and the next day reverses it with |z_t+1| > outlier_z
-         (both days are zeroed; this uses t+1 only to clean the data, never in a signal);
+         (both days are zeroed; this can change signals before t+1 is observed);
       3. it is a commodity roll gap: |z_t| > outlier_z in a metals/energy/ags contract while no
          other contract in the same sector moved by more than `peer_z` that day.
+    With causal=True, the reversal rule is disabled entirely; no earlier value is revised. This
+    retains possible bad prints and still assumes same-date peer closes are available together.
     Financial-futures shocks (SNB 2015, Brexit, Feb 2018) and confirmed commodity shocks (oil,
     9 Mar 2020) are kept. Returns (returns, log of changes).
     """
@@ -90,9 +92,12 @@ def clean_returns(outlier_z: float = 8.0, peer_z: float = 3.0) -> tuple[pd.DataF
     R = pd.DataFrame(raw).sort_index()
     Z = pd.DataFrame(Z).reindex(R.index)
     big = Z.abs() > outlier_z
-    nxt = Z.shift(-1)
-    bounce = big & (nxt.abs() > outlier_z) & (np.sign(Z) != np.sign(nxt))
-    bounce = bounce | bounce.shift(1, fill_value=False)
+    if causal:
+        bounce = pd.DataFrame(False, index=R.index, columns=R.columns)
+    else:
+        nxt = Z.shift(-1)
+        bounce = big & (nxt.abs() > outlier_z) & (np.sign(Z) != np.sign(nxt))
+        bounce = bounce | bounce.shift(1, fill_value=False)
     sector = inst["sector"].reindex(R.columns)
     moved = Z.abs() > peer_z
     peers = moved.T.groupby(sector).transform("sum").T - moved.astype(int)
@@ -109,14 +114,14 @@ def clean_returns(outlier_z: float = 8.0, peer_z: float = 3.0) -> tuple[pd.DataF
     for t in R:   # non-positive-price days were NaN above; set to 0 within the live range
         R.loc[raw[t].attrs["nonpos"].index, t] = 0.0
     # Calendar: union of trading days; a market closed on a given day contributes 0.
-    return R, pd.DataFrame(log).sort_values(["ticker", "date"])
+    return R, pd.DataFrame(log, columns=["ticker", "date", "raw_return", "z", "reason"]).sort_values(["ticker", "date"])
 
 
-def build() -> None:
+def build(*, causal: bool = False) -> None:
     PROC.mkdir(parents=True, exist_ok=True)
     from .macro import bond_excess_returns, fx_excess_returns
 
-    R, log = clean_returns()
+    R, log = clean_returns(causal=causal)
     syn = pd.concat([bond_excess_returns(), fx_excess_returns()], axis=1)
     inst = instrument_table()
     R = pd.concat([R, syn[[t for t in inst.index if t in syn]]], axis=1).sort_index()

@@ -16,6 +16,37 @@
 
 ## Rigor audit (2026-12-01)
 
+### Opt-in corrections and exploratory sensitivity
+
+The original defaults, frozen inputs and result files remain unchanged for reproduction. For new research,
+`data.clean_returns(causal=True)` disables the next-observation reversal rule; it does not remove suspected
+financial bad prints. `data.build(causal=True)` writes a new processed panel, so point `TREND_DATA_DIR` at a
+separate copy before calling it. Set `TrendConfig(enforce_buffered_cap=True)` to enforce the configured gross
+cap after buffering. When the buffer breaches the cap, all holdings are scaled proportionally; those actual
+holdings become the next day's buffer state and determine turnover costs. This applies to `model.backtest`,
+not the separate browser/lite implementation or scripts that call `apply_buffer` directly. The default remains
+the historical, uncapped-after-buffer behavior. No automatic migration of frozen results is implied.
+
+An exploratory v1 rerun, `python scripts/v3/correction_sensitivity.py`, rebuilds the 27 downloaded series
+from frozen raw prices, checks their legacy values against the saved panel, and keeps the other 12 series
+unchanged. Disabling the reversal rule changes **zero** return cells: both platinum observations are also
+independently zeroed by the same-day commodity roll rule. Thus the frozen panel's two logged reversal rows
+do not by themselves establish a numerical look-ahead effect in this particular snapshot; the legacy rule
+remains future-dependent for other data. The cap-only and combined runs reduce maximum v1 gross exposure
+from 6.523× to 6× (28 to zero dates above 6×, tolerance 1e-10). They change net returns on 137 dates, with
+the un-compounded sum of daily net-return differences equal to -5.65 bp versus legacy. This is a sensitivity
+diagnostic, not a Sharpe, trade count, capacity estimate, or new out-of-sample result. It uses the original
+lag-1 close convention and configured transaction and roll costs; slippage is included only insofar as those
+cost estimates represent it, and market impact and capacity constraints are omitted. Same-date peer closes,
+vendor revisions, non-point-in-time inputs and cross-market timing remain unresolved.
+
+The frozen performance numbers describe the legacy implementation. The historical claim of a **hard 6×
+post-buffer cap is invalid** for those runs, and their causal interpretation remains limited by the issues
+above. The v1 sensitivity does not repair or rerun TimesFM, the browser, other model variants, or the forward
+record. TimesFM checkpoint revision, weight hashes and pretraining independence remain unverified; a present-day
+download cannot establish the original checkpoint. Any corrected performance requires a separately labeled
+rerun, and any prospective claim requires a genuinely untouched sample.
+
 The frozen registrations and result files are unchanged. This is an audit of the existing research, not a
 new preregistered experiment. The original v1 test was locked before its first reported read; it is now
 **seen**. For TimesFM, history before 2025-10-01 is **contaminated** by possible pretraining overlap, and
